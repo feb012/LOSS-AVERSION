@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>100 Points</title>
+<meta name="claude:search" content="A dice game where you start with 100 points and decide to roll or pass on five treasure-or-skull card pairs. Even numbers win and odd numbers lose. Hand-drawn notebook style.">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--paper:#fff;--ink:#181818;--red:#d9493b;--blue:#1763c6;--green:#168a3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#17191d;--ink:#f1f1ee;--red:#ff8275;--blue:#75b0ff;--green:#5fd683}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#17191d;--ink:#f1f1ee;--red:#ff8275;--blue:#75b0ff;--green:#5fd683}
+body{margin:0;background:var(--paper);color:var(--ink);font:20px 'Patrick Hand','Comic Sans MS',cursive;text-align:center}
+main{max-width:440px;margin:0 auto;padding:16px}
+h1{color:var(--red);font-size:3.2rem;font-weight:400;margin:0;border-bottom:3px solid}
+h2{color:var(--blue);font-weight:400;font-size:2rem;margin:12px 0 8px}
+.score{font-size:1.5rem;margin:8px 0}
+.cards{display:flex;gap:14px}
+.card{flex:1;border:3px solid var(--ink);border-radius:14px 9px 16px 8px;padding:10px;transition:.2s}
+.card b{display:block;color:var(--red);font-size:2.2rem;font-weight:400}
+.card svg{width:72px;height:60px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.hit{background:color-mix(in srgb,var(--red) 16%,transparent);transform:scale(1.04)}
+.hit.win{background:color-mix(in srgb,var(--green) 20%,transparent)}
+#die{width:92px;height:92px;margin:16px auto;border:3px solid var(--ink);border-radius:18px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;box-sizing:border-box}
+#die i{width:15px;height:15px;border-radius:50%;place-self:center}
+#die i.on{background:var(--ink)}
+#msg{min-height:1.5em;margin:0 0 10px}
+button{font:inherit;font-size:1.6rem;background:none;border:3px solid;border-radius:8px;padding:6px 30px;margin:0 6px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+.go{color:var(--green)}.no{color:var(--red)}
+input{font:inherit;width:9em;padding:6px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:8px}
+li.me{color:var(--blue)}
+#board li{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+ol{list-style:none;padding:0;text-align:left;margin:18px 0}
+[hidden]{display:none!important}
+.tumble{animation:tumble .35s linear infinite}
+@keyframes tumble{25%{transform:translateY(-14px) rotate(90deg)}50%{transform:rotate(180deg) scale(.9)}75%{transform:translateY(-8px) rotate(270deg)}100%{transform:rotate(360deg)}}
+.burst svg{animation:pop .6s}
+@keyframes pop{40%{transform:scale(1.4) translateY(-6px)}}
+.shake svg{animation:shake .12s 6}
+@keyframes shake{25%{transform:translateX(-8px) rotate(-10deg)}75%{transform:translateX(8px) rotate(10deg)}}
+.coin{position:fixed;width:14px;height:14px;border-radius:50%;background:#f2bd00;border:2px solid #9a7500;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.tumble,.burst svg,.shake svg{animation:none}.coin{display:none}}
+#again{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>100 Points</h1>
+<div class="score">Your points: <span id="pts"></span></div>
+<button id="mute" style="font-size:1rem;padding:2px 10px">Sound on</button>
+<p style="margin:4px">Even number wins, odd number loses</p>
+<section id="save">
+    <div id="who" hidden><p>Enter your name and class to play</p>
+  <input id="name" maxlength="16" placeholder="Your name" aria-label="Your name">
+  <input id="cls" maxlength="10" placeholder="Class" aria-label="Class">
+  <button id="send">Start game</button></div>
+</section>
+<section id="play" hidden>
+  <h2 id="set"></h2>
+  <div class="cards">
+    <div class="card" id="winCard">50% win<b id="winAmt"></b>
+      <svg viewBox="0 0 72 60" role="img" aria-label="Treasure chest"><path d="M8 30h46v24H8zM54 30l12-8v22L54 54M8 30C10 8 26 6 30 8h24c10 2 12 8 12 14"/><path style="stroke:#e5b400;stroke-width:7" d="M15 25h32"/></svg>
+    </div>
+    <div class="card" id="loseCard">50% lose<b>$10</b>
+      <svg viewBox="0 0 72 60" role="img" aria-label="Skull and crossbones"><path d="M24 36C14 26 18 6 36 6s22 20 12 30v8H24zM12 44l48 12M60 44L12 56"/><path style="stroke-width:8" d="M29 23h1M43 23h1"/></svg>
+    </div>
+  </div>
+  <div id="die" aria-hidden="true"></div>
+  <p id="msg" aria-live="polite"></p>
+  <button class="go" id="roll">Roll</button><button class="no" id="pass">Pass</button>
+  <p><button id="next" hidden></button></p>
+</section>
+<ol id="log"></ol>
+<p id="note" aria-live="polite"></p>
+<h2>Rankings</h2>
+<ol id="board"><li>Loading rankings…</li></ol>
+</main>
+<script>
+const wins=[5,10,15,20,25], pips={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const $=id=>document.getElementById(id);
+const face=n=>$('die').innerHTML=[...Array(9)].map((_,k)=>`<i class="${pips[n].includes(k)?'on':''}"></i>`).join('');
+const lock=v=>$('roll').disabled=$('pass').disabled=v;
+const say=t=>$('note').textContent=t;
+let session,game,i;
+let quiet=false,audio;
+function beep(notes,type){
+  if(quiet)return;
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
+    notes.forEach((f,k)=>{
+      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+k*.09;
+      o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);
+      o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.16);
+    });
+  }catch(e){}
+}
+function coins(){
+  const r=$('winCard').getBoundingClientRect();
+  for(let k=0;k<16;k++){
+    const c=document.createElement('span');c.className='coin';
+    c.style.left=r.left+r.width/2+'px';c.style.top=r.top+r.height*.7+'px';document.body.append(c);
+    if(!c.animate){c.remove();continue}
+    c.animate([{transform:'none'},{transform:`translate(${Math.random()*180-90}px,${-Math.random()*140-20}px)`,opacity:1},{transform:`translate(${Math.random()*220-110}px,90px)`,opacity:0}],{duration:900,easing:'ease-out'}).onfinish=()=>c.remove();
+  }
+}
+const call=async(url,body)=>{
+  const r=await fetch(url,body&&{method:'POST',body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);
+  return r.json();
+};
+function show(){
+  i=game.set_no; $('pts').textContent=game.points;
+  if(i>=5)return done();
+  $('save').hidden=true;$('play').hidden=false;$('next').hidden=true;
+  $('set').textContent='Set '+(i+1)+' of 5';$('winAmt').textContent='$'+wins[i];
+  $('winCard').className=$('loseCard').className='card';
+  $('msg').textContent='Roll or pass?';face(1);lock(false);
+}
+function done(){
+  $('save').hidden=true;$('play').hidden=true;
+  say(`Final: ${game.points} points. You are a ${game.rolls===5?'Daredevil😈':game.rolls<=2?'Careful Captain🧐👨‍✈️':'Treasure Hunter🕵️'}`);
+  board();
+}
+async function play(choice){
+  lock(true);
+  if(choice==='roll'){$('die').classList.add('tumble');beep([200,260,220,300,240,330],'square')}
+  try{
+    const r=await call('/api/play',{session,set:i,choice});
+    game=r;
+    if(r.die!==null){
+      await new Promise(f=>setTimeout(f,700));
+      face(r.die);
+      $(r.die%2===0?'winCard':'loseCard').className='card hit'+(r.die%2===0?' win':'');
+    }
+    $('die').classList.remove('tumble');
+    if(r.die!==null){
+      if(r.die%2===0){$('winCard').classList.add('burst');coins();beep([523,659,784,1047],'triangle')}
+      else{$('loseCard').classList.add('shake');beep([220,165,110],'sawtooth')}
+    }
+    $('msg').textContent=r.die===null?'You passed.':`Rolled ${r.die}. You ${r.die%2===0?'win $'+wins[i]:'lose $10'}.`;
+    $('pts').textContent=r.points;
+    $('next').textContent=r.set_no<5?'Next set':'See final score';$('next').hidden=false;
+  }catch(e){$('die').classList.remove('tumble');$('msg').textContent='Connection problem. Reload to continue.'}
+}
+async function board(){
+  try{
+    const rows=await call('/api/scores');
+    $('board').innerHTML=rows.length?'':'<li>No scores yet. Be the first.</li>';
+    rows.forEach(r=>{
+      const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
+      a.textContent=(rows.findIndex(x=>x.score===r.score)+1)+'. '+r.name+' ('+r.cls+')';b.textContent=r.score+' points';
+      li.append(a,b);$('board').append(li);
+    });
+  }catch(e){$('board').innerHTML='<li>Rankings could not load.</li>'}
+}
+$('roll').onclick=()=>play('roll');
+$('pass').onclick=()=>play('pass');
+$('next').onclick=show;
+$('send').onclick=async()=>{
+  const name=$('name').value.trim(),cls=$('cls').value.trim();
+  if(!name||!cls)return say('Type your name and class first.');
+  try{game=await call('/api/start',{session,name,cls});say('');show()}
+  catch(e){say('Could not start. Reload the page.')}
+};
+(async()=>{
+  const token=new URLSearchParams(location.search).get('t');
+  if(!token)return say('Fill in the Google Form to get your game link.');
+  try{
+    game=await call('/api/login',{token});session=game.session;$('pts').textContent=game.points;
+    if(game.name)show();else $('who').hidden=false;
+  }catch(e){say('This link did not work. Check your email or reload.')}
+})();
+board();setInterval(board,15000);
+</script>
+</body>
+</html>
